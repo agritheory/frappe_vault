@@ -4,7 +4,7 @@ For license information, please see license.txt-->
 # Frappe Vault Site Configuration
 
 <div class="byline">
-  Tyler Matteson 2026-03-07
+  AgriTheory and Francisco Roldan 2026-12-30
 </div>
 
 

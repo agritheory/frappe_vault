@@ -4,7 +4,7 @@ For license information, please see license.txt-->
 # OpenBao Setup Guide
 
 <div class="byline">
-  Tyler Matteson 2026-01-17
+  AgriTheory and Francisco Roldan 2026-12-30
 </div>
 
 

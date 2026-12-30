@@ -4,16 +4,16 @@ For license information, please see license.txt-->
 # Frappe Vault Developer Setup
 
 <div class="byline">
-  Tyler Matteson 2026-03-07
+  AgriTheory and Francisco Roldan 2026-12-30
 </div>
 
 
-Before you begin, make sure that your Python version is 3.11 or later for Frappe version 15.
+Before you begin, make sure that your Python version is 3.14 for Frappe version 16.
 
 ## Prerequisites
 
-- Python 3.11+
-- Node.js 18+
+- Python 3.14
+- Node.js 24+
 - MariaDB 10.6+
 - Redis
 - OpenBao (see [What is OpenBao?](#what-is-openbao))
@@ -27,7 +27,7 @@ Before you begin, make sure that your Python version is 3.11 or later for Frappe
 1. **Set up a new bench** using [pyenv](https://github.com/pyenv/pyenv) for managing Python environments:
 
 ```shell
-bench init --frappe-branch version-15 {{ bench name }} --python ~/.pyenv/versions/3.11.9/bin/python3
+bench init --frappe-branch version-16 {{ bench name }} --python ~/.pyenv/versions/3.14.2/bin/python3
 ```
 
 2. **Create a new site**:
@@ -38,7 +38,7 @@ bench new-site {{ site name }} --force --db-name {{ site name }}
 
 3. **Download the Frappe Vault application**:
 ```shell
-bench get-app frappe_vault https://github.com/agritheory/frappe_vault.git
+bench get-app --branch version-16 frappe_vault https://github.com/agritheory/frappe_vault.git
 ```
 
 4. **Install the app to your site**:
