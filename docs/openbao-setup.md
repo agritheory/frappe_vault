@@ -36,13 +36,13 @@ pkg install openbao
 
 ### Linux (Manual Download)
 
-OpenBao does not yet have a Linux package repository. Download packages manually from the [GitHub releases page](https://github.com/openbao/openbao/releases):
+On Linux, `bench setup-openbao` and `install-app` download a pinned, checksum-verified OpenBao release (amd64 and arm64) when `bao` is not already installed. To install it yourself, download a package from the [GitHub releases page](https://github.com/openbao/openbao/releases):
 
 ```shell
 # Example for Ubuntu/Debian (amd64)
-VERSION="2.4.4"  # Check for latest version
-wget https://github.com/openbao/openbao/releases/download/v${VERSION}/bao-hsm_${VERSION}_linux_amd64.deb
-sudo dpkg -i bao-hsm_${VERSION}_linux_amd64.deb
+VERSION="2.7.4"
+wget https://github.com/openbao/openbao/releases/download/v${VERSION}/openbao_${VERSION}_linux_amd64.deb
+sudo dpkg -i openbao_${VERSION}_linux_amd64.deb
 ```
 
 ### Container Images
@@ -173,8 +173,9 @@ ui = true
 log_level = "info"
 log_format = "standard"
 
-storage "file" {
-  path = "/home/frappe/frappe-bench/config/openbao-data"
+storage "raft" {
+  path    = "/home/frappe/frappe-bench/config/openbao-data"
+  node_id = "frappe-vault-1"
 }
 
 listener "tcp" {
@@ -188,7 +189,8 @@ seal "static" {
   current_key = "file:///home/frappe/frappe-bench/config/openbao-seal.key"
 }
 
-api_addr = "http://127.0.0.1:8200"
+api_addr     = "http://127.0.0.1:8200"
+cluster_addr = "http://127.0.0.1:8201"
 ```
 
 Create the seal key file:
@@ -436,8 +438,9 @@ If you prefer manual unsealing with Shamir secret sharing (not recommended for S
 ```hcl
 ui = true
 
-storage "file" {
-  path = "/opt/openbao/data"
+storage "raft" {
+  path    = "/opt/openbao/data"
+  node_id = "frappe-vault-1"
 }
 
 listener "tcp" {
@@ -445,7 +448,8 @@ listener "tcp" {
   tls_disable = true
 }
 
-api_addr = "http://127.0.0.1:8200"
+api_addr     = "http://127.0.0.1:8200"
+cluster_addr = "http://127.0.0.1:8201"
 ```
 
 Initialize with unseal keys:
@@ -549,6 +553,85 @@ ls -la /etc/openbao/seal.key
 sudo chmod 600 /etc/openbao/seal.key
 sudo chown openbao:openbao /etc/openbao/seal.key
 ```
+
+## Migrating from file storage to Raft
+
+Earlier versions of `bench setup-openbao` generated a config with `storage "file"`. OpenBao 2.7 removed that backend, so OpenBao 2.7 or later will not start with such a config (`unknown storage type file`). Your secrets stay on disk and can be migrated. Do this before upgrading to OpenBao 2.8, which is due to remove `file` support from the migration command too.
+
+The seal key, root token and recovery keys do not change.
+
+### Automatic migration
+
+For a config in the bench's `config/` directory, stop OpenBao and run:
+
+```shell
+bench migrate-openbao-storage
+```
+
+The command migrates a copy of the data and then updates `config/openbao.hcl`. It refuses to run while OpenBao is listening. The original files are kept next to the new ones, as `config/openbao.hcl.<timestamp>.bak` and `config/openbao-data-file.<timestamp>.bak`. If it fails, the original data and config stay in place.
+
+Start OpenBao again and check that you can read your secrets. Then delete both backups, because they still contain your secrets and may contain the seal key. To roll back instead, stop OpenBao, put both backups in their original locations, and use an OpenBao version earlier than 2.7.
+
+### Manual migration
+
+Use these steps for a system-wide installation, adjusting the paths. They assume that you are in the bench directory.
+
+1. Stop OpenBao (stop `bench start`, or `sudo supervisorctl stop openbao`). Make sure that it is no longer running, because `bench setup-openbao` may have left it in the background:
+
+   ```shell
+   pgrep -af "bao server"
+   ```
+
+2. Keep the old data and config as a backup, and create an empty data directory:
+
+   ```shell
+   cp -p config/openbao.hcl config/openbao.hcl.bak
+   mv config/openbao-data config/openbao-data-file
+   cp -a config/openbao-data-file config/openbao-data-file.bak
+   mkdir -m 700 config/openbao-data
+   ```
+
+3. Create `config/openbao-migrate.hcl`:
+
+   ```hcl
+   storage_source "file" {
+     path = "/home/frappe/frappe-bench/config/openbao-data-file"
+   }
+
+   storage_destination "raft" {
+     path    = "/home/frappe/frappe-bench/config/openbao-data"
+     node_id = "frappe-vault-1"
+   }
+
+   cluster_addr = "http://127.0.0.1:8201"
+   ```
+
+4. Copy the data:
+
+   ```shell
+   bao operator migrate -config=config/openbao-migrate.hcl
+   ```
+
+5. In `config/openbao.hcl`, replace the `storage "file"` block and add `cluster_addr`. Leave the `seal` block as it is:
+
+   ```hcl
+   storage "raft" {
+     path    = "/home/frappe/frappe-bench/config/openbao-data"
+     node_id = "frappe-vault-1"
+   }
+
+   cluster_addr = "http://127.0.0.1:8201"
+   ```
+
+6. Start OpenBao again and check that it is connected and that you can read an existing secret:
+
+   ```shell
+   bench --site {{ site name }} vault-status
+   ```
+
+7. Once you have verified your secrets, delete `config/openbao-migrate.hcl`, `config/openbao.hcl.bak`, `config/openbao-data-file` and `config/openbao-data-file.bak`.
+
+To roll back, stop OpenBao, restore `openbao.hcl.bak` and `openbao-data-file.bak`, and use an OpenBao version earlier than 2.7.
 
 ## Migration from HashiCorp Vault
 
