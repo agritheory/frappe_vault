@@ -199,7 +199,7 @@ frappe.local.cookie_manager = frappe.auth.CookieManager()
 frappe.local.form_dict = frappe._dict()
 
 lm = frappe.auth.LoginManager()
-lm.authenticate("Administrator", "Diamo2727")
+lm.authenticate("Administrator", "testpass123")
 print(f"Authenticated as: {lm.user}")
 ```
 
