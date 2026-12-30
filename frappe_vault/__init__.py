@@ -72,7 +72,7 @@ def patched_get_decrypted_password(
 	"""
 	Vault-aware replacement for frappe.utils.password.get_decrypted_password.
 
-	APP: frappe_vault HASH: 59a92b53ac456f5dce802cee7f261d03c2a05df0 REPO: https://github.com/frappe/frappe PATH: frappe/utils/password.py METHOD: get_decrypted_password
+	APP: frappe_vault HASH: f224552689ac7757fa0e98ed92aab8c912f189dd REPO: https://github.com/frappe/frappe PATH: frappe/utils/password.py METHOD: get_decrypted_password
 
 	If Vault is enabled and the field is vault-enabled, fetch from Vault.
 	Otherwise, use the original Frappe password storage.
@@ -128,7 +128,7 @@ def patched_set_encrypted_password(
 	"""
 	Vault-aware replacement for frappe.utils.password.set_encrypted_password.
 
-	APP: frappe_vault HASH: 59a92b53ac456f5dce802cee7f261d03c2a05df0 REPO: https://github.com/frappe/frappe PATH: frappe/utils/password.py METHOD: set_encrypted_password
+	APP: frappe_vault HASH: f224552689ac7757fa0e98ed92aab8c912f189dd REPO: https://github.com/frappe/frappe PATH: frappe/utils/password.py METHOD: set_encrypted_password
 
 	If Vault is enabled and the field is vault-enabled, store in Vault and
 	propagate to remotes via sync_write when replication is enabled.
@@ -202,7 +202,7 @@ def patched_update_password(
 	"""
 	Vault-aware replacement for frappe.utils.password.update_password.
 
-	APP: frappe_vault HASH: 59a92b53ac456f5dce802cee7f261d03c2a05df0 REPO: https://github.com/frappe/frappe PATH: frappe/utils/password.py METHOD: update_password
+	APP: frappe_vault HASH: f224552689ac7757fa0e98ed92aab8c912f189dd REPO: https://github.com/frappe/frappe PATH: frappe/utils/password.py METHOD: update_password
 
 	If Vault user passwords are enabled, store the hashed password in Vault and
 	propagate to remotes via sync_write when replication is enabled.
@@ -256,7 +256,7 @@ def patched_check_password(
 	"""
 	Vault-aware replacement for frappe.utils.password.check_password.
 
-	APP: frappe_vault HASH: 59a92b53ac456f5dce802cee7f261d03c2a05df0 REPO: https://github.com/frappe/frappe PATH: frappe/utils/password.py METHOD: check_password
+	APP: frappe_vault HASH: f224552689ac7757fa0e98ed92aab8c912f189dd REPO: https://github.com/frappe/frappe PATH: frappe/utils/password.py METHOD: check_password
 
 	If Vault user passwords are enabled, verify against the hash stored in Vault.
 	Reads always go to local Vault only — remotes are write targets, not read sources.
