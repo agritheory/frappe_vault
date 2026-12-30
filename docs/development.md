@@ -8,11 +8,11 @@ For license information, please see license.txt-->
 </div>
 
 
-Before you begin, make sure that your Python version is 3.10 or later for Frappe version 15.
+Before you begin, make sure that your Python version is 3.11 or later for Frappe version 15.
 
 ## Prerequisites
 
-- Python 3.10+
+- Python 3.11+
 - Node.js 18+
 - MariaDB 10.6+
 - Redis
@@ -27,7 +27,7 @@ Before you begin, make sure that your Python version is 3.10 or later for Frappe
 1. **Set up a new bench** using [pyenv](https://github.com/pyenv/pyenv) for managing Python environments:
 
 ```shell
-bench init --frappe-branch version-15 {{ bench name }} --python ~/.pyenv/versions/3.10.12/bin/python3
+bench init --frappe-branch version-15 {{ bench name }} --python ~/.pyenv/versions/3.11.9/bin/python3
 ```
 
 2. **Create a new site**:
@@ -76,6 +76,8 @@ sudo dpkg -i openbao_${VERSION}_linux_amd64.deb
 ```shell
 bench setup-openbao
 ```
+
+If another bench on this machine already runs OpenBao, choose another port with `--port` (see [Running several benches](./openbao-setup.md#running-several-benches)).
 
 `bench setup-openbao` does everything in one step:
 - Generates `config/openbao.hcl` and `config/openbao-seal.key` (static auto-unseal)

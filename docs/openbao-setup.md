@@ -91,6 +91,24 @@ On first start, OpenBao will automatically:
 
 **No manual configuration required!** The token is automatically saved to both `common_site_config.json` and any site-specific configs.
 
+### Running several benches
+
+Each bench runs its own OpenBao, with its own data, seal key and tokens. If several benches run on the same machine, give each one a different port:
+
+```shell
+bench setup-openbao              # first bench: ports 8200 and 8201
+bench setup-openbao --port 8210  # second bench: ports 8210 and 8211
+```
+
+OpenBao uses two consecutive ports: the one that you choose for its API, and the next one for cluster traffic. Leave a gap between benches, for example by counting in tens. The command stops if one of the ports is in use, but it cannot detect the ports of a bench that is not running.
+
+To change the port of an existing OpenBao without losing its secrets:
+
+1. Stop OpenBao.
+2. In `config/openbao.hcl`, change the port in the listener's `address` and in `api_addr`, and set `cluster_addr` to the next port.
+3. Set `vault_url` to the new address in the config of each site that uses it, for example `http://127.0.0.1:8210`.
+4. Start the bench again.
+
 ### Resetting OpenBao
 
 To start fresh (deletes all secrets):

@@ -532,7 +532,12 @@ bench setup-openbao --production
 # Specify a site to update (auto-detected when bench has exactly one site):
 bench setup-openbao --site {site}
 bench setup-openbao --production --site {site}
+
+# Use another port, for example when a second bench runs on the same machine (default: 8200):
+bench setup-openbao --port 8210
 ```
+
+`--port` sets the port when the config is first created. OpenBao also uses the next port (`8211` in this example). Later runs read the port from `config/openbao.hcl`. See [Running several benches](./openbao-setup.md#running-several-benches).
 
 **What it does:**
 1. Generates `config/openbao.hcl`, `config/openbao-seal.key`, and `config/openbao-data/`
