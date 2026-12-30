@@ -5,6 +5,33 @@ For license information, please see license.txt-->
 
 <!-- version list -->
 
+## v15.3.2 (2026-12-30)
+
+### Bug Fixes
+
+- OpenBao installer and move storage from file to Raft
+  ([`cc67e79`](https://github.com/agritheory/frappe_vault/commit/cc67e79b4ba6c1e9122b89ab2050777ff3e32886))
+
+### Continuous Integration
+
+- Pin Python, Node, MariaDB, and runner to Frappe version-15 targets
+  ([`8e36b3b`](https://github.com/agritheory/frappe_vault/commit/8e36b3bca0ff175c54f69673c71e46690fc5b853))
+
+- Use Python 3.11
+  ([`3e74489`](https://github.com/agritheory/frappe_vault/commit/3e744890da481c8a3fe6e6d8df8146a5651eaafe))
+
+### Documentation
+
+- Fix test login works
+  ([`cf96546`](https://github.com/agritheory/frappe_vault/commit/cf96546c4f92bcc27a12d1f7c283eef05726e054))
+
+- Remove duplicate on development
+  ([`e0e9a20`](https://github.com/agritheory/frappe_vault/commit/e0e9a20324942bdd1a68f0c287d511b47b31cbd2))
+
+- Remove missing flags
+  ([`c3dc2a4`](https://github.com/agritheory/frappe_vault/commit/c3dc2a403599a0a2543bff2931da4afb988b0b88))
+
+
 ## v15.3.1 (2026-03-07)
 
 ### Bug Fixes
