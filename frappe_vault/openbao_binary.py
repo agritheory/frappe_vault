@@ -5,12 +5,29 @@
 
 from __future__ import annotations
 
-import json
+import hashlib
 import os
+import platform
+import re
 import shutil
 import subprocess
+import sys
 import tarfile
+import tempfile
 import urllib.request
+
+# Pinned so that a new OpenBao release cannot change what gets installed.
+# When bumping, copy the hashes from the checksums.txt asset of the release.
+OPENBAO_VERSION = "2.7.4"
+OPENBAO_SHA256 = {
+	"amd64": "07da74902ea02b35acf06dd5e446e02fd8dd982f82ca06a0ae6c4e27a38d0cd4",
+	"arm64": "983ce6e4c9bc431d2f8767f72286bb4989859c3526ecc30c529d2c36a7c098b8",
+}
+MACHINE_TO_ARCH = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
+
+BAO_INSTALL_PATH = "/usr/local/bin/bao"
+
+FILE_STORAGE_REMOVED_IN = (2, 7, 0)
 
 
 def check_openbao_installed() -> bool:
@@ -42,65 +59,9 @@ def ensure_bao_binary(*, required: bool = True) -> str | None:
 	if bao:
 		return bao
 
-	print("'bao' not found. Downloading OpenBao from GitHub releases...")
+	print(f"'bao' not found. Downloading OpenBao {OPENBAO_VERSION} from GitHub releases...")
 	try:
-		request = urllib.request.Request(
-			"https://api.github.com/repos/openbao/openbao/releases/latest",
-			headers={"Accept": "application/vnd.github+json"},
-		)
-		with urllib.request.urlopen(request, timeout=15) as response:
-			release = json.loads(response.read())
-
-		tag = release["tag_name"]
-		version = tag.lstrip("v")
-
-		tar_url = None
-		tar_name = None
-		for asset in release.get("assets", []):
-			name = asset["name"]
-			name_lower = name.lower()
-			if (
-				name_lower.endswith(".tar.gz")
-				and name_lower.startswith("bao_")
-				and "linux" in name_lower
-				and ("x86_64" in name_lower or "amd64" in name_lower)
-			):
-				tar_url = asset["browser_download_url"]
-				tar_name = name
-				break
-
-		if not tar_url:
-			asset_names = [asset["name"] for asset in release.get("assets", [])]
-			raise RuntimeError(f"No Linux x86_64 tar.gz asset in release {tag}. Available: {asset_names}")
-
-		print(f"Downloading {tar_name} ...")
-		tar_path = f"/tmp/bao_{version}.tar.gz"
-		urllib.request.urlretrieve(tar_url, tar_path)
-
-		extract_dir = f"/tmp/bao_{version}_extract"
-		os.makedirs(extract_dir, exist_ok=True)
-		with tarfile.open(tar_path, "r:gz") as archive:
-			binary_member = next(
-				(
-					member
-					for member in archive.getmembers()
-					if member.name in ("bao", "./bao") or member.name.endswith("/bao")
-				),
-				None,
-			)
-			if not binary_member:
-				raise RuntimeError(
-					f"No bao binary in tarball. Contents: {[member.name for member in archive.getmembers()]}"
-				)
-			binary_member.name = os.path.basename(binary_member.name)
-			archive.extract(binary_member, extract_dir)
-
-		dest = "/usr/local/bin/bao"
-		subprocess.run(["sudo", "mv", os.path.join(extract_dir, "bao"), dest], check=True)
-		subprocess.run(["sudo", "chmod", "+x", dest], check=True)
-		print(f"OpenBao {version} installed to {dest}.")
-		return dest
-
+		install_bao_binary()
 	except Exception as error:
 		message = f"Could not install OpenBao automatically: {error}"
 		if required:
@@ -108,3 +69,72 @@ def ensure_bao_binary(*, required: bool = True) -> str | None:
 		print(message)
 		print("Install manually: https://openbao.org/docs/install")
 		return None
+
+	print(f"OpenBao {OPENBAO_VERSION} installed to {BAO_INSTALL_PATH}.")
+	return BAO_INSTALL_PATH
+
+
+def get_release_arch() -> str:
+	"""Return the architecture name OpenBao uses in its release assets."""
+	if sys.platform != "linux":
+		raise RuntimeError(f"automatic install only supports Linux, not {sys.platform}")
+	machine = platform.machine().lower()
+	if machine not in MACHINE_TO_ARCH:
+		raise RuntimeError(f"no pinned OpenBao build for architecture {machine}")
+	return MACHINE_TO_ARCH[machine]
+
+
+def install_bao_binary() -> None:
+	"""Download the pinned release, verify its checksum and install the bao binary."""
+	arch = get_release_arch()
+	tar_name = f"openbao_{OPENBAO_VERSION}_linux_{arch}.tar.gz"
+	url = f"https://github.com/openbao/openbao/releases/download/v{OPENBAO_VERSION}/{tar_name}"
+
+	with tempfile.TemporaryDirectory(prefix="openbao-") as work_dir:
+		tar_path = os.path.join(work_dir, tar_name)
+		print(f"Downloading {tar_name} ...")
+		with urllib.request.urlopen(url, timeout=60) as response, open(tar_path, "wb") as target:
+			shutil.copyfileobj(response, target)
+
+		verify_sha256(tar_path, OPENBAO_SHA256[arch])
+
+		binary_path = os.path.join(work_dir, "bao")
+		with tarfile.open(tar_path, "r:gz") as archive:
+			source = archive.extractfile("bao")
+			if source is None:
+				raise RuntimeError(f"'bao' is not a regular file in {tar_name}")
+			with source, open(binary_path, "wb") as target:
+				shutil.copyfileobj(source, target)
+
+		subprocess.run(["sudo", "install", "-m", "0755", binary_path, BAO_INSTALL_PATH], check=True)
+
+
+def verify_sha256(path: str, expected: str) -> None:
+	digest = hashlib.sha256()
+	with open(path, "rb") as f:
+		for chunk in iter(lambda: f.read(1024 * 1024), b""):
+			digest.update(chunk)
+	if digest.hexdigest() != expected:
+		raise RuntimeError(
+			f"checksum mismatch for {os.path.basename(path)}: "
+			f"expected {expected}, got {digest.hexdigest()}"
+		)
+
+
+def get_bao_version(bao_bin: str) -> tuple[int, ...] | None:
+	"""Return the version of a bao binary as (major, minor, patch), or None if unknown."""
+	try:
+		result = subprocess.run([bao_bin, "version"], capture_output=True, text=True, timeout=10)
+	except (OSError, subprocess.SubprocessError):
+		return None
+	match = re.search(r"OpenBao v(\d+)\.(\d+)\.(\d+)", result.stdout)
+	return tuple(int(part) for part in match.groups()) if match else None
+
+
+def uses_unsupported_file_storage(bao_bin: str, config_path: str) -> bool:
+	"""Return True when the config uses "file" storage and this bao version no longer has it."""
+	with open(config_path) as f:
+		if not re.search(r'^\s*storage\s+"file"', f.read(), flags=re.MULTILINE):
+			return False
+	version = get_bao_version(bao_bin)
+	return version is not None and version >= FILE_STORAGE_REMOVED_IN

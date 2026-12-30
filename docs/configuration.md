@@ -552,6 +552,16 @@ Start the OpenBao server process. This command is invoked by `bench start` via t
 bench run-openbao
 ```
 
+### migrate-openbao-storage
+
+Move an existing OpenBao from the `file` storage backend, which OpenBao 2.7 removed, to Raft. Stop OpenBao first.
+
+```shell
+bench migrate-openbao-storage
+```
+
+The original data and config are kept as backups. See [Migrating from file storage to Raft](./openbao-setup.md#migrating-from-file-storage-to-raft).
+
 ### vault-status
 
 Check OpenBao connectivity and configuration status.

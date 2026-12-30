@@ -67,9 +67,9 @@ bench --site {{ site name }} add-to-hosts
 brew install openbao
 
 # Linux (download .deb from GitHub releases):
-VERSION="2.4.4"  # Check https://github.com/openbao/openbao/releases for latest
-wget https://github.com/openbao/openbao/releases/download/v${VERSION}/bao-hsm_${VERSION}_linux_amd64.deb
-sudo dpkg -i bao-hsm_${VERSION}_linux_amd64.deb
+VERSION="2.7.4"
+wget https://github.com/openbao/openbao/releases/download/v${VERSION}/openbao_${VERSION}_linux_amd64.deb
+sudo dpkg -i openbao_${VERSION}_linux_amd64.deb
 ```
 
 8. **Set up OpenBao** (installs the app first if not done above):

@@ -7,11 +7,9 @@ import re
 import secrets
 import shutil
 import subprocess
-import tarfile
 import time
 import urllib.error
 import urllib.request
-import zipfile
 
 import click
 import frappe
@@ -30,6 +28,12 @@ from frappe_vault.vault_client import get_vault_client
 
 
 from frappe_vault.openbao_binary import ensure_bao_binary as ensure_bao_binary_impl
+from frappe_vault.openbao_binary import uses_unsupported_file_storage
+from frappe_vault.openbao_storage import (
+	StorageMigrationError,
+	migrate_file_storage_to_raft,
+	uses_file_storage,
+)
 
 
 def ensure_bao_binary() -> str:
@@ -38,6 +42,18 @@ def ensure_bao_binary() -> str:
 	if not result:
 		raise SystemExit(1)
 	return result
+
+
+def exit_if_storage_unsupported(bao_bin: str, config_path: str) -> None:
+	"""Stop with instructions when this bao version cannot open the configured storage."""
+	if not uses_unsupported_file_storage(bao_bin, config_path):
+		return
+	click.echo(
+		f'Error: {config_path} uses the "file" storage backend, which OpenBao 2.7 removed.\n'
+		"Your secrets are still on disk. Run 'bench migrate-openbao-storage' to move them to Raft storage.",
+		err=True,
+	)
+	raise SystemExit(1)
 
 
 def reset_openbao_config(bench_path: str) -> None:
@@ -101,8 +117,9 @@ def generate_openbao_config(seal_key: str, data_path: str) -> str:
 
 ui = true
 
-storage "file" {{
-  path = "{data_path}"
+storage "raft" {{
+  path    = "{data_path}"
+  node_id = "frappe-vault-1"
 }}
 
 listener "tcp" {{
@@ -117,7 +134,8 @@ seal "static" {{
   current_key    = "{seal_key}"
 }}
 
-api_addr = "http://127.0.0.1:8200"
+api_addr     = "http://127.0.0.1:8200"
+cluster_addr = "http://127.0.0.1:8201"
 """
 
 
@@ -143,6 +161,24 @@ def wait_for_openbao_health(vault_addr: str, timeout: int = 30) -> bool:
 		if check_openbao_health(vault_addr):
 			return True
 		time.sleep(1)
+	return False
+
+
+def wait_for_openbao_active(vault_addr: str, timeout: int = 30) -> bool:
+	"""Wait until OpenBao can serve requests.
+
+	With Raft storage the node is a standby until it elects itself leader, a few
+	moments after init. The health endpoint returns 200 only on the active node.
+	"""
+	deadline = time.time() + timeout
+	while time.time() < deadline:
+		try:
+			with urllib.request.urlopen(f"{vault_addr}/v1/sys/health", timeout=2) as r:
+				if r.status == 200:
+					return True
+		except OSError:
+			pass
+		time.sleep(0.5)
 	return False
 
 
@@ -362,13 +398,14 @@ def setup_openbao(site=None, production=False, reset=False):
 		click.echo("Resetting OpenBao configuration...")
 		reset_openbao_config(bench_path)
 
-	ensure_bao_binary()
+	bao_bin = ensure_bao_binary()
 
 	# ------------------------------------------------------------------
 	# Step 1: Generate config files
 	# ------------------------------------------------------------------
 	if os.path.exists(config_path):
 		click.echo(f"Using existing config: {config_path}")
+		exit_if_storage_unsupported(bao_bin, config_path)
 	else:
 		# Reuse an existing seal key if one was kept (e.g. reset without --reset),
 		# otherwise generate a fresh one.
@@ -442,6 +479,9 @@ def setup_openbao(site=None, production=False, reset=False):
 	# Step 5: Enable KV v2 secrets engine
 	# ------------------------------------------------------------------
 	click.echo("Enabling KV v2 secrets engine...")
+	if not wait_for_openbao_active(vault_addr):
+		click.echo("OpenBao did not become active within 30 seconds.", err=True)
+		raise SystemExit(1)
 	enable_kv_v2(vault_addr, root_token)
 	click.echo("KV v2 enabled at secret/")
 
@@ -485,8 +525,50 @@ def run_openbao():
 		click.echo("Error: 'bao' binary not found in PATH.", err=True)
 		raise SystemExit(1)
 
+	exit_if_storage_unsupported(bao_bin, config_path)
+
 	# Replace the current process with bao so bench can manage its lifecycle
 	os.execv(bao_bin, [bao_bin, "server", "-config", config_path])
+
+
+# ---------------------------------------------------------------------------
+# bench migrate-openbao-storage
+# ---------------------------------------------------------------------------
+
+
+@click.command("migrate-openbao-storage")
+def migrate_openbao_storage():
+	"""Migrate OpenBao from "file" storage, removed in OpenBao 2.7, to Raft.
+
+	OpenBao must be stopped. The seal key, tokens and recovery keys do not change, and
+	the original data and config are kept as backups.
+	"""
+	config_path = os.path.join(get_bench_path(), "config", "openbao.hcl")
+	if not os.path.exists(config_path):
+		click.echo("Error: OpenBao config not found. Run 'bench setup-openbao' first.", err=True)
+		raise SystemExit(1)
+
+	with open(config_path) as f:
+		if not uses_file_storage(f.read()):
+			click.echo(f'{config_path} does not use "file" storage. Nothing to migrate.')
+			return
+
+	bao_bin = ensure_bao_binary()
+	click.echo("Migrating OpenBao storage from file to Raft...")
+	try:
+		config_backup, data_backup = migrate_file_storage_to_raft(bao_bin, config_path)
+	except (StorageMigrationError, OSError) as e:
+		click.echo(f"Error: {e}", err=True)
+		click.echo("Nothing was migrated. The original data and config are unchanged.", err=True)
+		raise SystemExit(1)
+
+	click.echo("Migration complete. Backups of the original files:")
+	click.echo(f"  {config_backup}")
+	click.echo(f"  {data_backup}")
+	click.echo(
+		"Start OpenBao, check that your secrets can be read, and then delete the backups. "
+		"They still contain your secrets and may contain the seal key."
+	)
 
 
 # ---------------------------------------------------------------------------
@@ -631,6 +713,7 @@ def generate_seal_key(output=None):
 commands = [
 	setup_openbao,
 	run_openbao,
+	migrate_openbao_storage,
 	vault_status,
 	migrate_passwords_to_vault,
 	cleanup_migrated_passwords,
