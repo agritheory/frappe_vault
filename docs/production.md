@@ -4,19 +4,19 @@ For license information, please see license.txt-->
 # Frappe Vault Production Setup
 
 <div class="byline">
-  Tyler Matteson 2026-03-07
+  AgriTheory and Francisco Roldan 2026-12-30
 </div>
 
 
 Before you begin, ensure your server meets the following requirements:
-- Python 3.10+ for Frappe version 15
+- Python 3.14 for Frappe version 16
 - OpenBao installed and configured (see [OpenBao Setup Guide](./openbao-setup.md))
 
 ## Installation
 
 1. **Set up a new bench**:
 ```shell
-bench init --frappe-branch version-15 {{ bench name }} --python ~/.pyenv/versions/3.10.12/bin/python3
+bench init --frappe-branch version-16 {{ bench name }} --python ~/.pyenv/versions/3.14.2/bin/python3
 ```
 
 2. **Create a new site**:
@@ -27,7 +27,7 @@ bench new-site {{ site name }} --force --db-name {{ site name }}
 
 3. **Download the Frappe Vault application**:
 ```shell
-bench get-app frappe_vault git@github.com:agritheory/frappe_vault.git
+bench get-app --branch version-16 frappe_vault git@github.com:agritheory/frappe_vault.git
 ```
 
 4. **Install the app to your site**:

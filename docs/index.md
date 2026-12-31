@@ -4,7 +4,7 @@ For license information, please see license.txt-->
 # Frappe Vault Documentation
 
 <div class="byline">
-  Tyler Matteson 2026-03-07
+  AgriTheory and Francisco Roldan 2026-12-30
 </div>
 
 
@@ -74,7 +74,7 @@ Secrets are organised in a folder hierarchy (modelled on Frappe's `File` doctype
 
 2. **Install the app**:
 ```shell
-bench get-app frappe_vault https://github.com/agritheory/frappe_vault.git
+bench get-app --branch version-16 frappe_vault https://github.com/agritheory/frappe_vault.git
 bench --site {site} install-app frappe_vault
 ```
 

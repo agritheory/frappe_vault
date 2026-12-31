@@ -4,16 +4,16 @@ For license information, please see license.txt-->
 # Frappe Vault Developer Setup
 
 <div class="byline">
-  Tyler Matteson 2026-03-07
+  AgriTheory and Francisco Roldan 2026-12-30
 </div>
 
 
-Before you begin, make sure that your Python version is 3.10 or later for Frappe version 15.
+Before you begin, make sure that your Python version is 3.14 for Frappe version 16.
 
 ## Prerequisites
 
-- Python 3.10+
-- Node.js 18+
+- Python 3.14
+- Node.js 24+
 - MariaDB 10.6+
 - Redis
 - OpenBao (see [What is OpenBao?](#what-is-openbao))
@@ -27,7 +27,7 @@ Before you begin, make sure that your Python version is 3.10 or later for Frappe
 1. **Set up a new bench** using [pyenv](https://github.com/pyenv/pyenv) for managing Python environments:
 
 ```shell
-bench init --frappe-branch version-15 {{ bench name }} --python ~/.pyenv/versions/3.10.12/bin/python3
+bench init --frappe-branch version-16 {{ bench name }} --python ~/.pyenv/versions/3.14.2/bin/python3
 ```
 
 2. **Create a new site**:
@@ -38,7 +38,7 @@ bench new-site {{ site name }} --force --db-name {{ site name }}
 
 3. **Download the Frappe Vault application**:
 ```shell
-bench get-app frappe_vault https://github.com/agritheory/frappe_vault.git
+bench get-app --branch version-16 frappe_vault https://github.com/agritheory/frappe_vault.git
 ```
 
 4. **Install the app to your site**:
@@ -67,16 +67,17 @@ bench --site {{ site name }} add-to-hosts
 brew install openbao
 
 # Linux (download .deb from GitHub releases):
-VERSION="2.4.4"  # Check https://github.com/openbao/openbao/releases for latest
-wget https://github.com/openbao/openbao/releases/download/v${VERSION}/bao-hsm_${VERSION}_linux_amd64.deb
-sudo dpkg -i bao-hsm_${VERSION}_linux_amd64.deb
+VERSION="2.7.4"
+wget https://github.com/openbao/openbao/releases/download/v${VERSION}/openbao_${VERSION}_linux_amd64.deb
+sudo dpkg -i openbao_${VERSION}_linux_amd64.deb
 ```
 
-8. **Set up OpenBao** (installs the app first if not done above):
+8. **Set up OpenBao**:
 ```shell
-bench --site {{ site name }} install-app frappe_vault
 bench setup-openbao
 ```
+
+If another bench on this machine already runs OpenBao, choose another port with `--port` (see [Running several benches](./openbao-setup.md#running-several-benches)).
 
 `bench setup-openbao` does everything in one step:
 - Generates `config/openbao.hcl` and `config/openbao-seal.key` (static auto-unseal)
@@ -189,8 +190,19 @@ vault_pw = client.get_secret("User", "Administrator", "password")
 print("In OpenBao:", "Yes (hash starts with $)" if vault_pw else "No")
 
 # Test login works
-frappe.auth.LoginManager().authenticate("Administrator", "testpass123")
-print("Login successful!")
+import frappe.auth
+frappe.local.request = frappe._dict(
+    path="/", scheme="http",
+    cookies=frappe._dict(),
+    headers=frappe._dict(),
+)
+frappe.local.request_ip = "127.0.0.1"
+frappe.local.cookie_manager = frappe.auth.CookieManager()
+frappe.local.form_dict = frappe._dict()
+
+lm = frappe.auth.LoginManager()
+lm.authenticate("Administrator", "testpass123")
+print(f"Authenticated as: {lm.user}")
 ```
 
 ### Test 3: Proxy API (Method Endpoints)

@@ -28,7 +28,7 @@ def before_test(company_name=None):
 			"fy_end_date": today.replace(month=12, day=31).isoformat(),
 			"language": "english",
 			"company_tagline": "Test Company",
-			"email": "Administrator",
+			"email": "support@agritheory.dev",
 			"password": "admin",
 			"chart_of_accounts": "Standard with Numbers",
 			"bank_account": "Primary Checking",

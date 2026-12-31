@@ -67,7 +67,7 @@ repos:
       - id: validate_patches
         args: ['--app', 'frappe_vault']
       - id: track_overrides
-        args: ['--directory', '.', '--app', 'frappe_vault', '--base-branch', 'version-15']
+        args: ['--directory', '.', '--app', 'frappe_vault', '--base-branch', 'version-16']
       - id: check_code_duplication
         args: ['--max-clones', '60', '--max-percentage', '5.0']
 
