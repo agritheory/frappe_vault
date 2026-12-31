@@ -5,6 +5,14 @@ For license information, please see license.txt-->
 
 <!-- version list -->
 
+## v15.4.0 (2026-12-31)
+
+### Features
+
+- Add --port to setup-openbao
+  ([`5f86a82`](https://github.com/agritheory/frappe_vault/commit/5f86a82f48cdd77a8c2414611bc963fbc17da7dc))
+
+
 ## v15.3.2 (2026-12-30)
 
 ### Bug Fixes

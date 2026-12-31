@@ -1,6 +1,6 @@
 [project]
 name = "frappe_vault"
-version = "15.3.2"
+version = "15.4.0"
 authors = [
     { name = "AgriTheory", email = "support@agritheory.dev"}
 ]
